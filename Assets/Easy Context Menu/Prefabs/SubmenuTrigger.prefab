@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 4873392851652503562}
   - component: {fileID: 663015512498436344}
   - component: {fileID: -6047556846696157987}
+  - component: {fileID: 6593150962876593477}
   m_Layer: 5
   m_Name: SubmenuTrigger
   m_TagString: Untagged
@@ -120,6 +121,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7c80f69cb10fd32408a7675432181732, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!225 &6593150962876593477
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3629857595353056517}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &3740231559292344611
 GameObject:
   m_ObjectHideFlags: 0
@@ -549,6 +562,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d4cc508a8a9a6e347bff109110c5b45d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  selfRt: {fileID: 0}
+  containerRt: {fileID: 0}
+  itemRt: {fileID: 0}
+  margin: 10
 --- !u!1 &8428884446723622402
 GameObject:
   m_ObjectHideFlags: 0
@@ -607,7 +624,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0, g: 0, b: 0, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1

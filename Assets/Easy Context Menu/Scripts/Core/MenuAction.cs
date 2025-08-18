@@ -1,31 +1,13 @@
-using System;
-
 namespace PixeLadder.EasyContextMenu
 {
-    using System;
-    using System.Collections.Generic;
     using UnityEngine;
-    using UnityEngine.Events;
 
     /// <summary>
-    /// A serializable class that holds the data for a single menu item.
-    /// This is configured in the Inspector on the ContextMenuTrigger.
+    /// The abstract base class for all menu action assets.
+    /// You create specific actions like ButtonAction or SubmenuAction as assets in your project.
     /// </summary>
-    [Serializable]
-    public class MenuAction
+    public abstract class MenuAction : ScriptableObject
     {
-        [Tooltip("The type of this menu item (e.g., a clickable button or a separator).")]
-        public MenuItemType type = MenuItemType.Button;
-
-        [Tooltip("The text displayed on the menu item.")]
-        public string name;
-        [Tooltip("The optional icon for the menu item.")]
-        public Sprite icon;
-
-        [Tooltip("The event that fires when a 'Button' type is clicked.")]
-        public UnityEvent onClick;
-
-        [Tooltip("The list of nested actions for a 'SubmenuTrigger' or 'HorizontalGroup'.")]
-        public List<MenuAction> subActions;
+        // This is the parent for all other action types.
     }
 }

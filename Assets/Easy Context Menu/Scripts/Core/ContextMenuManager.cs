@@ -15,18 +15,19 @@ namespace PixeLadder.EasyContextMenu
         [SerializeField] private ButtonMenuItem buttonPrefab;
         [SerializeField] private SubmenuMenuItem submenuPrefab;
         [SerializeField] private RectTransform separatorPrefab;
-        [SerializeField] private RectTransform horizontalGroupPrefab;
+
         [Header("Animation")]
-        [SerializeField] private float appearDuration = 0.1f;
+        [SerializeField, Min(0f)] private float appearDuration = 0.1f;
 
         public ButtonMenuItem PressedItem { get; private set; }
-
         private EventSystem eventSystem;
         private List<MenuContainer> activeMenus = new List<MenuContainer>();
 
         private void Awake()
         {
-            if (Instance == null) { Instance = this; } else { Destroy(gameObject); }
+            if (Instance == null) { Instance = this; }
+            else { Destroy(gameObject); }
+
             eventSystem = FindFirstObjectByType<EventSystem>();
         }
 
@@ -34,48 +35,42 @@ namespace PixeLadder.EasyContextMenu
         {
             if (activeMenus.Count == 0 && PressedItem == null) return;
 
-            // --- THIS IS THE NEW, ROBUST MOUSE UP HANDLER ---
             if (PressedItem != null && (Input.GetMouseButtonUp(0) || Input.GetMouseButtonUp(1)))
             {
-                PointerEventData pointerData = new PointerEventData(eventSystem) { position = Input.mousePosition };
-                List<RaycastResult> results = new List<RaycastResult>();
-                EventSystem.current.RaycastAll(pointerData, results);
-
-                ButtonMenuItem originalPressedItem = PressedItem;
-                ClearPressedState();
-
-                if (results.Count > 0)
-                {
-                    GameObject hitObject = results[0].gameObject;
-
-                    SubmenuMenuItem submenuTarget = hitObject.GetComponentInParent<SubmenuMenuItem>();
-                    if (submenuTarget != null)
-                    {
-                        submenuTarget.OnPointerEnter(pointerData);
-                        return;
-                    }
-
-                    ButtonMenuItem buttonTarget = hitObject.GetComponentInParent<ButtonMenuItem>();
-                    if (buttonTarget != null)
-                    {
-                        if (buttonTarget == originalPressedItem)
-                        {
-                            // If we released over the original button, it's a click.
-                            buttonTarget.ExecuteClick();
-                        }
-                        else
-                        {
-                            // If we released over a DIFFERENT button, it's a hover.
-                            buttonTarget.OnPointerEnter(pointerData);
-                        }
-                        return;
-                    }
-                }
+                HandleGlobalMouseUp();
             }
 
             if (Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1))
             {
                 if (!IsPointerOverAnyActiveMenu()) { CloseAllMenus(); return; }
+            }
+
+            if (activeMenus.Count > 1 && !IsPointerOverAnyActiveMenu())
+            {
+                CloseMenusFromDepth(1);
+            }
+        }
+
+        private void HandleGlobalMouseUp()
+        {
+            PointerEventData pointerData = new PointerEventData(eventSystem) { position = Input.mousePosition };
+            List<RaycastResult> results = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointerData, results);
+            ButtonMenuItem originalPressedItem = PressedItem;
+            ClearPressedState();
+
+            if (results.Count > 0)
+            {
+                GameObject hitObject = results[0].gameObject;
+                SubmenuMenuItem submenuTarget = hitObject.GetComponentInParent<SubmenuMenuItem>();
+                if (submenuTarget != null) { submenuTarget.OnPointerEnter(pointerData); return; }
+                ButtonMenuItem buttonTarget = hitObject.GetComponentInParent<ButtonMenuItem>();
+                if (buttonTarget != null)
+                {
+                    if (buttonTarget == originalPressedItem) { buttonTarget.ExecuteClick(); }
+                    else { buttonTarget.OnPointerEnter(pointerData); }
+                    return;
+                }
             }
         }
 
@@ -112,19 +107,16 @@ namespace PixeLadder.EasyContextMenu
         }
 
         public void ShowMenu(List<MenuAction> actions, Vector2 screenPosition)
-        { /* Unchanged */
+        {
             StopAllCoroutines();
             CloseAllMenus();
             StartCoroutine(CreateAndPositionMenu(actions, screenPosition, 0, null));
         }
 
-        public void OnButtonHovered(int itemDepth)
-        { /* Unchanged */
-            CloseMenusFromDepth(itemDepth);
-        }
+        public void OnButtonHovered(int itemDepth) { CloseMenusFromDepth(itemDepth); }
 
         public void OnSubmenuTriggerHovered(SubmenuMenuItem trigger, int itemDepth)
-        { /* Unchanged */
+        {
             if (itemDepth < activeMenus.Count && activeMenus[itemDepth] != null && activeMenus[itemDepth].GetTrigger() == trigger) { CloseMenusFromDepth(itemDepth + 1); return; }
             StopAllCoroutines();
             CloseMenusFromDepth(itemDepth);
@@ -132,7 +124,7 @@ namespace PixeLadder.EasyContextMenu
         }
 
         private IEnumerator CreateAndPositionMenu(List<MenuAction> actions, Vector2 screenPosition, int depth, SubmenuMenuItem trigger = null)
-        { /* Unchanged */
+        {
             RectTransform menuRect = Instantiate(menuContainerPrefab, transform);
             MenuContainer menuContainer = menuRect.GetComponent<MenuContainer>();
             if (activeMenus.Count <= depth) activeMenus.Add(menuContainer);
@@ -149,8 +141,44 @@ namespace PixeLadder.EasyContextMenu
             StartCoroutine(FadeAndScaleIn(menuRect, canvasGroup));
         }
 
+        // --- THIS IS THE DEFINITIVE FIX ---
+        private void PopulateMenu(RectTransform menuContainer, List<MenuAction> actions, int depth)
+        {
+            foreach (var action in actions)
+            {
+                if (action is ButtonAction buttonAction)
+                {
+                    Instantiate(buttonPrefab, menuContainer).Setup(buttonAction, this, depth + 1);
+                }
+                else if (action is SubmenuAction submenuAction)
+                {
+                    Instantiate(submenuPrefab, menuContainer).Setup(submenuAction, this, depth + 1);
+                }
+                else if (action is SeparatorAction)
+                {
+                    Instantiate(separatorPrefab, menuContainer);
+                }
+                // HorizontalGroup has been removed as per your last design change.
+            }
+        }
+
+        public void CloseAllMenus() { CloseMenusFromDepth(0); }
+
+        public void CloseMenusFromDepth(int depth)
+        {
+            for (int i = activeMenus.Count - 1; i >= depth; i--)
+            {
+                if (activeMenus[i] != null)
+                {
+                    activeMenus[i].GetTrigger()?.ForceUnhighlight();
+                    Destroy(activeMenus[i].gameObject);
+                }
+                activeMenus.RemoveAt(i);
+            }
+        }
+
         private IEnumerator FadeAndScaleIn(RectTransform menuRect, CanvasGroup canvasGroup)
-        { /* Unchanged */
+        {
             if (menuRect == null || canvasGroup == null) yield break;
             menuRect.localScale = new Vector3(1, 0, 1);
             canvasGroup.alpha = 0;
@@ -169,7 +197,7 @@ namespace PixeLadder.EasyContextMenu
         }
 
         private IEnumerator WaitForLayoutStabilization(RectTransform rect)
-        { /* Unchanged */
+        {
             if (rect == null) yield break;
             Vector2 lastSize = rect.rect.size;
             int safetyCounter = 0;
@@ -185,8 +213,24 @@ namespace PixeLadder.EasyContextMenu
             }
         }
 
+        private void FitAllChildrenToParent(RectTransform parentMenu)
+        {
+            float parentWidth = parentMenu.rect.width;
+            float padding = 0;
+            if (parentMenu.TryGetComponent<LayoutGroup>(out var layoutGroup)) { padding = layoutGroup.padding.left + layoutGroup.padding.right; }
+            float targetChildWidth = parentWidth - padding;
+            for (int i = 0; i < parentMenu.childCount; i++)
+            {
+                var child = parentMenu.GetChild(i) as RectTransform;
+                if (child != null && (child.GetComponent<ButtonMenuItem>() != null || child.GetComponent<SubmenuMenuItem>() != null))
+                {
+                    child.sizeDelta = new Vector2(targetChildWidth, child.sizeDelta.y);
+                }
+            }
+        }
+
         private void PositionMainMenu(RectTransform menuRect, Vector2 screenPosition)
-        { /* Unchanged */
+        {
             float menuWidth = menuRect.rect.width;
             float menuHeight = menuRect.rect.height;
             bool offRight = screenPosition.x + menuWidth > Screen.width;
@@ -198,7 +242,7 @@ namespace PixeLadder.EasyContextMenu
         }
 
         private void PositionSubmenu(RectTransform menuRect, RectTransform triggerRect)
-        { /* Unchanged */
+        {
             Vector3[] triggerCorners = new Vector3[4];
             triggerRect.GetWorldCorners(triggerCorners);
             float menuWidth = menuRect.rect.width;
@@ -213,63 +257,6 @@ namespace PixeLadder.EasyContextMenu
             else if (offRight && !offBottom) { menuRect.pivot = new Vector2(1, 1); menuRect.position = triggerTopLeft; }
             else if (!offRight && offBottom) { menuRect.pivot = new Vector2(0, 0); menuRect.position = triggerBottomRight; }
             else { menuRect.pivot = new Vector2(1, 0); menuRect.position = triggerBottomLeft; }
-        }
-
-        private void PopulateMenu(RectTransform menuContainer, List<MenuAction> actions, int depth)
-        { /* Unchanged */
-            foreach (var action in actions)
-            {
-                switch (action.type)
-                {
-                    case MenuItemType.Button:
-                        Instantiate(buttonPrefab, menuContainer).Setup(action, this, depth + 1);
-                        break;
-                    case MenuItemType.SubmenuTrigger:
-                        Instantiate(submenuPrefab, menuContainer).Setup(action, this, depth + 1);
-                        break;
-                    case MenuItemType.Separator:
-                        Instantiate(separatorPrefab, menuContainer);
-                        break;
-                    case MenuItemType.HorizontalGroup:
-                        RectTransform hGroup = Instantiate(horizontalGroupPrefab, menuContainer);
-                        PopulateMenu(hGroup, action.subActions, depth);
-                        break;
-                }
-            }
-        }
-
-        private void FitAllChildrenToParent(RectTransform parentMenu)
-        { /* Unchanged */
-            float parentWidth = parentMenu.rect.width;
-            float padding = 0;
-            if (parentMenu.TryGetComponent<LayoutGroup>(out var layoutGroup)) { padding = layoutGroup.padding.left + layoutGroup.padding.right; }
-            float targetChildWidth = parentWidth - padding;
-            for (int i = 0; i < parentMenu.childCount; i++)
-            {
-                var child = parentMenu.GetChild(i) as RectTransform;
-                if (child != null && (child.GetComponent<ButtonMenuItem>() != null || child.GetComponent<SubmenuMenuItem>() != null || child.GetComponent<HorizontalLayoutGroup>() != null))
-                {
-                    child.sizeDelta = new Vector2(targetChildWidth, child.sizeDelta.y);
-                }
-            }
-        }
-
-        public void CloseMenusFromDepth(int depth)
-        { /* Unchanged */
-            for (int i = activeMenus.Count - 1; i >= depth; i--)
-            {
-                if (activeMenus[i] != null)
-                {
-                    activeMenus[i].GetTrigger()?.ForceUnhighlight();
-                    Destroy(activeMenus[i].gameObject);
-                }
-                activeMenus.RemoveAt(i);
-            }
-        }
-
-        public void CloseAllMenus()
-        {
-            CloseMenusFromDepth(0);
         }
     }
 }

@@ -19,7 +19,7 @@ namespace PixeLadder.EasyContextMenu
         [Header("Animation")]
         [SerializeField] private float highlightFadeDuration = 0.1f;
 
-        private MenuAction currentAction;
+        private ButtonAction currentAction;
         private ContextMenuManager manager;
         private int depth;
         private Coroutine highlightCoroutine;
@@ -39,14 +39,22 @@ namespace PixeLadder.EasyContextMenu
             isPointerInside = false;
         }
 
-        public void Setup(MenuAction action, ContextMenuManager menuManager, int itemDepth)
+        public void Setup(ButtonAction action, ContextMenuManager menuManager, int itemDepth)
         {
             currentAction = action;
             manager = menuManager;
             depth = itemDepth;
-            nameText.text = action.name;
-            iconImage.sprite = action.icon;
-            iconImage.gameObject.SetActive(action.icon != null);
+
+            if (nameText != null)
+            {
+                nameText.text = action.actionName;
+                nameText.gameObject.SetActive(!action.isIconOnly);
+            }
+            if (iconImage != null)
+            {
+                iconImage.sprite = action.icon;
+                iconImage.gameObject.SetActive(action.icon != null);
+            }
         }
 
         public void OnPointerEnter(PointerEventData eventData)
@@ -67,19 +75,17 @@ namespace PixeLadder.EasyContextMenu
         public void OnPointerDown(PointerEventData eventData)
         {
             if (!selfCanvasGroup.interactable) return;
+            // Tell the manager that WE are the pressed item.
             manager.SetPressedItem(this);
-            FadeHighlight(0f, 0f);
             FadePress(1f, pressFadeDuration);
         }
 
-        // This method is now called by the manager.
         public void OnPointerUpAsButton()
         {
             FadePress(0f, pressFadeDuration);
             if (isPointerInside) { FadeHighlight(1f, highlightFadeDuration); }
         }
 
-        // This method is called by the manager on a successful click.
         public void ExecuteClick()
         {
             currentAction.onClick?.Invoke();

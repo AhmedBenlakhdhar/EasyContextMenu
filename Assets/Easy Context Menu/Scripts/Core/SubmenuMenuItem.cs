@@ -14,9 +14,9 @@ namespace PixeLadder.EasyContextMenu
         [SerializeField] private Image iconImage;
         [SerializeField] private CanvasGroup highlightCanvasGroup;
         [Header("Animation")]
-        [SerializeField] private float highlightFadeDuration = 0.1f;
+        [SerializeField, Min(0f)] private float highlightFadeDuration = 0.1f;
 
-        private MenuAction currentAction;
+        private SubmenuAction currentAction;
         private ContextMenuManager manager;
         private int depth;
         private bool isSubmenuOpen = false;
@@ -34,12 +34,12 @@ namespace PixeLadder.EasyContextMenu
             isSubmenuOpen = false;
         }
 
-        public void Setup(MenuAction action, ContextMenuManager menuManager, int itemDepth)
+        public void Setup(SubmenuAction action, ContextMenuManager menuManager, int itemDepth)
         {
             currentAction = action;
             manager = menuManager;
             depth = itemDepth;
-            nameText.text = action.name;
+            nameText.text = action.actionName;
             iconImage.sprite = action.icon;
             iconImage.gameObject.SetActive(action.icon != null);
         }
@@ -55,6 +55,7 @@ namespace PixeLadder.EasyContextMenu
         public void OnPointerExit(PointerEventData eventData)
         {
             if (!selfCanvasGroup.interactable) return;
+            // The manager's Update loop handles closing, so we just manage the highlight.
             if (!isSubmenuOpen) { FadeHighlight(0f); }
         }
 
@@ -65,7 +66,7 @@ namespace PixeLadder.EasyContextMenu
         }
 
         public void OnPointerClick(PointerEventData eventData) { /* Swallows the click */ }
-        public MenuAction GetAction() { return currentAction; }
+        public SubmenuAction GetAction() { return currentAction; }
 
         public void SetInteractable(bool interactable)
         {
@@ -75,13 +76,12 @@ namespace PixeLadder.EasyContextMenu
         private void FadeHighlight(float targetAlpha)
         {
             if (highlightCoroutine != null) StopCoroutine(highlightCoroutine);
-            if (highlightCanvasGroup != null) { highlightCoroutine = StartCoroutine(FadeRoutine(targetAlpha)); }
+            if (highlightCanvasGroup != null) { highlightCoroutine = StartCoroutine(FadeRoutine(targetAlpha, highlightFadeDuration)); }
         }
 
-        private IEnumerator FadeRoutine(float targetAlpha)
+        private IEnumerator FadeRoutine(float targetAlpha, float duration)
         {
             float startAlpha = highlightCanvasGroup.alpha;
-            float duration = highlightFadeDuration;
             float time = 0;
             while (time < duration)
             {
